@@ -1,0 +1,65 @@
+{% extends "dashboard/base.html" %}
+{% from "dashboard/_parts.html" import icon %}
+{% block title %}모니터링{% endblock %}
+{% block description %}카메라가 지금 나를 잘 보고 있는지 확인해요.{% endblock %}
+{% block content %}
+  <div class="live-layout">
+    <section class="card" aria-labelledby="viewer-title">
+      <h2 id="viewer-title" class="sr-only">{{ '가상 입력' if demo else '카메라 화면' }}</h2>
+      <div class="viewer">
+        <span class="live-badge" id="live-badge" hidden>● LIVE</span>
+        <img id="live-video" alt="몸·손·얼굴 인식선이 표시된 실시간 카메라 영상" hidden>
+        <div id="video-placeholder" class="video-placeholder">{{ icon('cam') }}<strong>{{ '가상 모니터링 대기 중' if demo else '카메라 대기 중' }}</strong><p>{{ '가상 시작을 누르면 합성 관절 좌표로 상태가 바뀌어요.' if demo else '카메라 시작을 누르면 몸·손·얼굴 인식선이 함께 표시돼요.' }}</p></div>
+        <p id="active-behaviors" class="active-habits" hidden></p>
+      </div>
+      <p id="camera-error" class="message" role="status" hidden></p>
+      <div class="ctrl">
+        <button id="camera-start" class="btn" type="button" disabled>{{ '가상 시작' if demo else '카메라 시작' }}</button>
+        <button id="camera-stop" class="btn ghost" type="button" disabled>중지</button>
+        <span id="camera-pill" class="tag">대기 중</span>
+        <span class="hint">머리부터 발끝까지 화면에 나오게 앉아 주세요</span>
+      </div>
+    </section>
+    <section aria-labelledby="live-states">
+      <h2 id="live-states" class="side-title">지금 상태</h2>
+      {% set tones = {'left_leg_shaking': 'leg', 'right_leg_shaking': 'leg', 'nail_biting': 'nail', 'face_touching': 'face'} %}
+      {% for key, label in behavior_labels.items() %}
+      <article class="card st {{ tones[key] }}" data-behavior="{{ key }}">
+        <span class="ic">{{ icon(tones[key]) }}</span>
+        <div class="st-text"><h3>{{ label | replace(' 의심 행동', '') }}</h3><p data-message>카메라를 시작하면 확인해요.</p>
+          <dl class="st-nums"><div><dt>지속</dt><dd data-duration>—</dd></div><div><dt>오늘</dt><dd data-today>—</dd></div><div><dt>이번 세션</dt><dd data-session>—</dd></div></dl>
+        </div>
+        <span data-state class="tag">확인 전</span>
+      </article>
+      {% endfor %}
+      <aside class="card friend-card" id="friend-card">
+        <img id="friend-img" src="{{ url_for('static', filename='characters/leaf_happy.webp') }}" alt="">
+        <div><b id="friend-title">카메라를 켜면 친구들이 함께 지켜봐요</b><p id="friend-text">습관이 이어지면 폰으로 알려 드릴게요.</p></div>
+      </aside>
+    </section>
+  </div>
+  <details class="card dev-details" id="live-debug">
+    <summary>{{ icon('chip') }} 자세한 상태 보기 <small>개발자 · 점검용</small></summary>
+    <dl class="dgrid light">
+      <div><dt>장치</dt><dd id="live-device">확인 중</dd></div>
+      <div><dt>실제 처리 FPS / 목표</dt><dd id="live-fps">—</dd></div><div><dt>입력 / 출력 해상도</dt><dd id="live-size">—</dd></div>
+      <div><dt>신체 · 얼굴 · 손 관절</dt><dd id="live-landmarks">—</dd></div>
+      <div><dt>왼쪽 다리</dt><dd id="live-left">—</dd></div><div><dt>오른쪽 다리</dt><dd id="live-right">—</dd></div>
+    </dl>
+    <div class="layer-options" aria-label="영상 표시">
+      <label class="check"><input type="checkbox" data-layer="pose" checked> 스켈레톤</label>
+      <label class="check"><input type="checkbox" data-layer="face" checked> 얼굴 관절·영역</label>
+      <label class="check"><input type="checkbox" data-layer="hands" checked> 손 관절</label>
+      <button id="session-reset" class="btn ghost small" type="button">세션 통계 초기화</button>
+      <span class="helper">세션 건수만 초기화돼요. 저장된 기록은 그대로예요.</span>
+    </div>
+    <div class="joint-grid">
+      {% for side, label in (('left','왼쪽'),('right','오른쪽')) %}
+      <div class="table-scroll"><table class="data-table joint-table" data-joints="{{ side }}"><caption>{{ label }} 다리 관절 진단</caption><thead><tr><th>관절</th><th>상태</th><th>가시성</th><th>존재</th></tr></thead><tbody>
+        {% for key, joint in leg_joints.items() %}<tr data-joint="{{ key }}"><th scope="row">{{ joint }}</th><td>—</td><td>—</td><td>—</td></tr>{% endfor %}
+      </tbody></table></div>
+      {% endfor %}
+    </div>
+    <div id="live-features" class="debug-features"></div>
+  </details>
+{% endblock %}

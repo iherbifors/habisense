@@ -1,0 +1,45 @@
+{% extends "dashboard/base.html" %}
+{% from "dashboard/_parts.html" import icon %}
+{% block title %}홈{% endblock %}
+{% block header %}
+  <header class="prof">
+    <img class="av" id="profile-avatar" src="{{ url_for('static', filename='characters/avatar-' ~ profile.avatar ~ '.svg') }}" alt="">
+    <div><small id="greeting">반가워요</small><h1><span id="nickname">{{ profile.nickname }}</span>님</h1></div>
+    {% if demo %}<span class="pill demo prof-pill">데모 모드</span>{% endif %}
+  </header>
+{% endblock %}
+{% block content %}
+  <div class="r2">
+    <section class="card time" aria-label="현재 시각">
+      <p class="lbl">{{ icon('clock') }}NOW</p>
+      <p class="big" id="clock">--:--</p>
+      <p class="date" id="today-long"></p>
+    </section>
+    <section class="card goal" aria-labelledby="goal-title">
+      <p class="lbl">{{ icon('target') }}TODAY'S GOAL</p>
+      <h2 id="goal-title">하루 목표를 불러오는 중</h2>
+      <div class="bar" role="progressbar" aria-labelledby="goal-title" aria-valuemin="0" aria-valuemax="100" id="goal-bar"><i id="goal-fill"></i></div>
+      <p class="meta"><span id="goal-meta">—</span><span id="goal-percent">—</span></p>
+      <a class="setg" href="{{ url_for('dashboard.settings') }}#goals">목표 바꾸기</a>
+    </section>
+  </div>
+  <section class="trio" aria-label="오늘의 습관">
+    {% for key, (asset, name, short, tone) in friends.items() %}
+    <article class="card hcard {{ tone }}" data-habit="{{ key }}">
+      <span class="ic">{{ icon(tone) }}</span>
+      <div><h2>{{ short }}</h2><p data-change>—</p></div>
+      <p class="num"><strong data-count>—</strong><small>회</small></p>
+    </article>
+    {% endfor %}
+  </section>
+  <section class="card stage" id="stage" aria-live="polite">
+    <p class="status" id="stage-status"><i aria-hidden="true"></i><span>확인 중</span></p>
+    <p class="bubble" id="stage-bubble">오늘 기록을 확인하고 있어요</p>
+    <img class="charslot" id="stage-character" alt="" src="{{ url_for('static', filename='characters/' ~ friends[profile.main_goal][0] ~ '_happy.webp') }}">
+    <p class="cname"><b id="stage-name">{{ friends[profile.main_goal][1] }}</b> · <span id="stage-role">{{ friends[profile.main_goal][2] }} 친구</span></p>
+  </section>
+  <a class="cta" href="{{ url_for('dashboard.report', period='today') }}">
+    <span><b>오늘 하루 돌아보기</b><span>목표 달성률과 습관 기록을 한눈에 확인해요</span></span>
+    <span class="go">{{ icon('arrow') }}</span>
+  </a>
+{% endblock %}

@@ -1,0 +1,73 @@
+[app]
+timezone = "Asia/Seoul"
+log_level = "INFO"
+
+[camera]
+# Camera access requires an explicit start through a camera-enabled mode.
+enabled = false
+backend = "disabled"
+
+[database]
+# Relative paths resolve against the project root, not the shell directory.
+path = "data/habits.sqlite3"
+
+[web]
+host = "127.0.0.1"
+port = 5000
+
+# Used by --habit-test and --monitor. These initial thresholds need camera validation.
+[habits]
+confirm_s = 0.5
+release_s = 0.5
+lost_s = 1.5
+max_gap_s = 0.24
+min_valid_ratio = 0.70
+sensitivity = 1.0
+enabled = ["left_leg_shaking", "right_leg_shaking", "nail_biting", "face_touching"]
+
+[habits.leg]
+window_s = 2.4
+ema_s = 0.045
+min_amplitude = 0.035
+max_amplitude = 0.45
+min_hz = 1.25
+max_hz = 4.0
+max_period_variation = 0.28
+min_relative_motion = 1.4
+min_torso_px = 24.0
+
+[habits.face]
+window_s = 1.0
+min_eye_distance_px = 24.0
+mouth_distance = 0.20
+min_near_ratio = 0.70
+tip_reversal_distance = 0.020
+min_tip_speed = 0.08
+max_tip_speed = 2.0
+min_lip_opening_range = 0.025 # --face-backend mediapipe 설정에 적용
+max_cover_ratio = 0.35
+touch_radius_scale = 1.0
+touch_max_speed = 1.35
+
+# Policy defaults. PATCH /api/settings saves local overrides in SQLite.
+# The dashboard can save a different topic. Supply authentication only through the environment.
+[notifications]
+mode = "ntfy"
+ntfy_server = "https://ntfy.sh"
+ntfy_topic = "habisense"
+enabled = true
+cooldown_seconds = 30.0
+timeout_seconds = 3.0
+max_attempts = 3
+
+[notifications.leg_shaking]
+enabled = true
+threshold_seconds = 5.0
+
+[notifications.nail_biting]
+enabled = true
+threshold_seconds = 2.0
+
+[notifications.face_touching]
+enabled = true
+threshold_seconds = 3.0

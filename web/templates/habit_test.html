@@ -1,0 +1,103 @@
+{% extends "camera_test.html" %}
+{% block title %}실시간 습관 감지 테스트{% endblock %}
+{% block mode_note %}손과 얼굴의 가까움은 영상에 투영된 거리이며 실제 접촉 여부는 확인할 수 없습니다.{% endblock %}
+{% block extra_head %}
+  <style>
+    h2 { margin: 0 0 14px; font-size: 1.15rem; }
+    .active-habits { position: absolute; inset: auto 12px 12px; width: fit-content; margin: 0; padding: 6px 10px; border-radius: 6px; background: #09241ded; color: #bdf8dc; }
+    .habit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 12px; }
+    .habit-card { padding: 12px; background: #111a27; border-radius: 8px; }
+    .habit-card h3 { margin: 0 0 8px; font-size: 1rem; }
+    .habit-card p { margin: 3px 0 0; font-size: .85rem; }
+    .habit-state { display: inline-block; font-weight: 650; margin-bottom: 4px; }
+    .habit-state[data-state="DETECTED"] { color: #8de4ba; }
+    .habit-state[data-state="CANDIDATE"] { color: #ffda8b; }
+    .habit-state[data-state="UNKNOWN"] { color: #b9c7d9; }
+    .habit-settings fieldset { display: flex; flex-wrap: wrap; gap: 10px 18px; margin: 12px 0; border: 1px solid #34445b; }
+    .habit-settings input[type="number"] { width: 6em; margin: 0 8px; padding: 4px; }
+    .habit-settings button { background: #e1e8f1; color: #172132; }
+    .habit-debug summary { cursor: pointer; font-weight: 650; }
+    #habit-features { margin-top: 14px; }
+    .table-scroll { overflow-x: auto; }
+    .habit-events { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    .habit-events caption { text-align: left; font-weight: 650; margin: 16px 0 6px; }
+    .habit-events th, .habit-events td { text-align: left; padding: 6px; border-bottom: 1px solid #34445b; }
+  </style>
+{% endblock %}
+{% block video_status %}
+  <p id="active-habits" class="active-habits" role="status" hidden></p>
+{% endblock %}
+{% block habits %}
+  <section class="panel" aria-labelledby="habit-heading">
+    <h2 id="habit-heading">실시간 행동 상태</h2>
+    <div class="habit-grid">
+      {% for key, label in habit_labels.items() %}
+      <article class="habit-card" data-habit="{{ key }}">
+        <h3>{{ label }}</h3>
+        <span class="habit-state" data-field="state">판정 보류</span>
+        <p data-field="totals">관측 지속 0.0초 · 세션 0건</p>
+        <p data-field="reason">프레임 대기</p>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  <form id="habit-settings" class="panel habit-settings" aria-labelledby="habit-options-heading">
+    <h2 id="habit-options-heading">감지 설정</h2>
+    <label>감지 민감도
+      <input id="habit-sensitivity" type="number" min="0.75" max="1.25" step="0.01" value="1.00" required>
+    </label>
+    <fieldset>
+      <legend>탐지할 행동</legend>
+      {% for key, label in habit_labels.items() %}
+      <label><input type="checkbox" name="{{ key }}" checked> {{ label }}</label>
+      {% endfor %}
+    </fieldset>
+    <div class="controls">
+      <button type="submit">설정 적용</button>
+      <button id="habit-reset" type="button">세션 통계 초기화</button>
+      <span id="habit-message" role="status"></span>
+    </div>
+  </form>
+  <details id="habit-debug" class="panel habit-debug">
+    <summary>습관 감지 디버깅 정보</summary>
+    <p>손과 얼굴 거리는 양쪽 눈 사이 거리 단위입니다. 다리 진폭과 이동량은 같은 쪽 어깨–엉덩이 거리 단위입니다.</p>
+    <p id="habit-face-geometry"></p>
+    <div id="habit-features" class="habit-grid"></div>
+    <div class="table-scroll">
+      <table class="habit-events">
+        <caption>최근 감지 이벤트</caption>
+        <thead><tr>
+          <th scope="col">행동 · 좌우</th><th scope="col">감지 시각</th><th scope="col">관측 지속</th>
+          <th scope="col">반복 진동</th><th scope="col">점수</th><th scope="col">이벤트 상태</th>
+        </tr></thead>
+        <tbody id="habit-events"></tbody>
+      </table>
+    </div>
+    <p id="habit-events-empty">감지 이벤트가 없습니다.</p>
+  </details>
+  {% if show_notifications %}
+  <details id="notification-panel" class="panel habit-debug habit-settings">
+    <summary>알림 전송 상태</summary>
+    <div class="controls">
+      <button id="notification-test" type="button">테스트 알림</button>
+      <span id="notification-feedback" role="status"></span>
+    </div>
+    <div class="table-scroll">
+      <table class="habit-events">
+        <caption>최근 알림</caption>
+        <thead>
+          <tr><th scope="col">행동</th><th scope="col">요청 시각</th><th scope="col">전송 상태</th></tr>
+        </thead>
+        <tbody id="notification-rows"></tbody>
+      </table>
+    </div>
+    <p id="notification-empty">전송 기록이 없습니다.</p>
+  </details>
+  {% endif %}
+{% endblock %}
+{% block extra_script %}
+  <script src="{{ url_for('static', filename='habit_test.js') }}"></script>
+  {% if show_notifications %}
+  <script src="{{ url_for('static', filename='notifications.js') }}"></script>
+  {% endif %}
+{% endblock %}

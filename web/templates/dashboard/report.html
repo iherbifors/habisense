@@ -1,0 +1,49 @@
+{% extends "dashboard/base.html" %}
+{% from "dashboard/_parts.html" import icon, filter_options, history_table, chart_panel, date_pair %}
+{% block title %}리포트{% endblock %}
+{% block description %}지난 기록을 돌아보고 나아진 점을 확인해요.{% endblock %}
+{% block content %}
+  <div class="tabs" role="group" aria-label="기간">
+    <button type="button" data-period="today">오늘</button>
+    <button type="button" data-period="weekly">최근 7일</button>
+    <button type="button" data-period="monthly">최근 30일</button>
+  </div>
+  <section class="card summary" aria-live="polite">
+    <img id="summary-character" src="{{ url_for('static', filename='characters/pony_happy.webp') }}" alt="">
+    <div><h2 id="summary-title">기록을 불러오는 중이에요</h2><p id="summary-text"></p></div>
+  </section>
+  <section class="trio" aria-label="습관별 횟수">
+    {% for key, (asset, name, short, tone) in friends.items() %}
+    <article class="card hcard {{ tone }}" data-habit="{{ key }}">
+      <span class="ic">{{ icon(tone) }}</span>
+      <div><h2>{{ short }}</h2><p data-change>—</p></div>
+      <p class="num"><strong data-count>—</strong><small>회</small></p>
+    </article>
+    {% endfor %}
+  </section>
+  {{ chart_panel('날짜별 습관 횟수', '하루 목표를 지킨 날을 확인해요', 'report-trend') }}
+  <details class="card more" id="details">
+    <summary>{{ icon('doc') }}<span>자세히 보기</span><small>시간대별 분포 · 좌우 다리 비교 · 전체 기록</small><span class="chev">펼치기</span></summary>
+    <div class="more-body">
+      <div class="g2">
+        {{ chart_panel('시간대별 분포', '언제 습관이 많이 나오는지 · 한국 시간', 'report-hourly', 'clock', 'flat') }}
+        <section class="card flat">
+          <div class="ch"><div class="ic">{{ icon('leg') }}</div><div><h2>좌우 다리 비교</h2><p>감지 · 반복 진동 · 지속 시간</p></div></div>
+          <div class="table-scroll"><table class="data-table"><thead><tr><th>구분</th><th>감지</th><th>진동</th><th>지속</th></tr></thead><tbody id="leg-comparison"></tbody></table></div>
+          <p id="most-frequent" class="helper"></p>
+        </section>
+      </div>
+      <section class="card flat" id="history">
+        <div class="ch"><div class="ic">{{ icon('doc') }}</div><div><h2>전체 기록</h2><p id="events-total">—</p></div><a id="export-events" class="btn ghost small push" href="/api/events/export.csv" download>CSV 내보내기</a></div>
+        <form id="records-filters" class="filters">
+          {{ date_pair() }}
+          <label>습관<select name="habit_type">{{ filter_options(habit_labels) }}</select></label>
+          <label>정렬<select name="order"><option value="desc">최신순</option><option value="asc">오래된순</option></select></label>
+          <button class="btn" type="submit">조회</button>
+        </form>
+        {{ history_table('event-rows') }}
+        <div class="pagination"><button id="events-previous" class="btn ghost small" type="button" disabled>이전</button><span id="events-page">—</span><button id="events-next" class="btn ghost small" type="button" disabled>다음</button></div>
+      </section>
+    </div>
+  </details>
+{% endblock %}

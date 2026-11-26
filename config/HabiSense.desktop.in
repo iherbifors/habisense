@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=HabiSense
+Comment=습관 모니터링 대시보드 실행
+Exec=python3 -c "import os,sys; from pathlib import Path; from urllib.parse import unquote,urlsplit; location=(sys.argv[1:] or sys.exit('Run install.sh to set up the desktop icon.'))[0]; start=Path(unquote(urlsplit(location).path) if location.startswith('file:') else location).with_name('start.sh'); os.execlp('bash','bash',str(start),'--desktop')" %k
+Icon=applications-graphics
+Terminal=false
+Categories=Utility;

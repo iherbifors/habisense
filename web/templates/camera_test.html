@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}USB 카메라 · 관절 추적 테스트{% endblock %}</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #111722; color: #eaf0f8; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 28px 16px; }
+    main { max-width: 1000px; margin: auto; }
+    h1 { font-size: clamp(1.4rem, 4vw, 2rem); margin: 0 0 10px; }
+    p { line-height: 1.6; color: #b9c7d9; }
+    .panel { background: #1b2534; border: 1px solid #34445b; border-radius: 12px; padding: 18px; margin-top: 18px; }
+    .controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    button { font: inherit; padding: 10px 18px; border: 0; border-radius: 7px; cursor: pointer; font-weight: 600; }
+    #start { background: #8de4ba; color: #10261d; }
+    #stop { background: #e1e8f1; color: #172132; }
+    button:disabled { opacity: .4; cursor: default; }
+    #state { color: #8de4ba; }
+    #error { color: #ffb5b5; white-space: pre-wrap; overflow-wrap: anywhere; }
+    #error:empty { display: none; }
+    .viewer { position: relative; background: #080d14; min-height: 200px; aspect-ratio: 4 / 3; display: grid; place-items: center; overflow: hidden; }
+    #video { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; }
+    #video[hidden], #placeholder[hidden] { display: none; }
+    #placeholder { text-align: center; padding: 16px; color: #b9c7d9; }
+    dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 18px; margin: 0; }
+    dt { color: #b9c7d9; font-size: .9rem; margin-bottom: 6px; }
+    dd { margin: 0; font-size: 1.15rem; }
+    .leg-details { margin-top: 18px; border-top: 1px solid #34445b; padding-top: 14px; }
+    .leg-details summary { cursor: pointer; }
+    .leg-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 18px; }
+    .leg-tables table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    .leg-tables caption { text-align: left; font-weight: 600; margin-bottom: 6px; }
+    .leg-tables th, .leg-tables td { text-align: left; padding: 5px 3px; border-bottom: 1px solid #34445b; }
+    .leg-tables td { font-variant-numeric: tabular-nums; }
+    .legend { font-size: .9rem; }
+    .pose { color: #50e650; } .hand { color: #ffbe00; } .face { color: #50d2ff; }
+    code { color: #eaf0f8; }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+<main>
+  <h1>{{ self.title() }}</h1>
+  <p><code>/dev/video0</code> · 요청 해상도 640×480 · 목표 15 FPS · 신체 1명, 얼굴 1명, 손 최대 2개</p>
+  <section class="panel" aria-label="카메라 제어">
+    <div class="controls">
+      <button id="start" type="button" disabled>카메라 시작</button>
+      <button id="stop" type="button" disabled>카메라 중지</button>
+      <span id="state" role="status" aria-live="polite">상태 확인 중…</span>
+    </div>
+    <p id="error" role="alert"></p>
+  </section>
+  <section class="panel viewer" aria-label="실시간 카메라 영상">
+    <img id="video" alt="신체·손·얼굴 관절과 스켈레톤이 표시된 실시간 영상" hidden>
+    <span id="placeholder">카메라 시작 버튼을 눌러 주세요.</span>
+    {% block video_status %}{% endblock %}
+  </section>
+  <p class="legend"><span class="pose">● 신체</span> · <span class="hand">● 손</span> · <span class="face">● 얼굴</span> — 화면 안에서 신뢰도 기준을 통과한 현재 관절만 표시합니다.</p>
+  {% block habits %}{% endblock %}
+  <section class="panel" aria-label="실시간 인식 상태">
+    <dl>
+      <div><dt>실제 처리 FPS / 목표</dt><dd id="fps">0.0 / 15</dd></div>
+      <div><dt>신체 인식</dt><dd id="pose">미인식</dd></div>
+      <div><dt>왼쪽 다리 인식</dt><dd id="leg-left">—</dd></div>
+      <div><dt>오른쪽 다리 인식</dt><dd id="leg-right">—</dd></div>
+      <div><dt>손 인식</dt><dd id="hands">미인식</dd></div>
+      <div><dt>얼굴 인식</dt><dd id="face">미인식</dd></div>
+      <div><dt>실제 입력 / 출력 크기</dt><dd id="size">—</dd></div>
+      <div><dt>처리 프레임 수</dt><dd id="frames">0</dd></div>
+    </dl>
+    <details class="leg-details">
+      <summary>다리 관절별 신뢰도</summary>
+      <p>좌우는 촬영 대상 기준입니다. 화면 안에 있고 제공된 가시성·존재 점수가 각각 {{ min_landmark_score }} 이상인 점을 표시합니다.</p>
+      <div class="leg-tables">
+        {% for side, label in [('left', '왼쪽 다리'), ('right', '오른쪽 다리')] %}
+        <table data-leg-side="{{ side }}">
+          <caption>{{ label }}</caption>
+          <thead>
+            <tr><th scope="col">관절</th><th scope="col">상태</th><th scope="col" title="visibility">가시성</th><th scope="col" title="presence">존재</th></tr>
+          </thead>
+          <tbody>
+            {% for name, joint_label in leg_joints.items() %}
+            <tr data-joint="{{ name }}"><th scope="row">{{ joint_label }}</th><td>—</td><td>—</td><td>—</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% endfor %}
+      </div>
+    </details>
+  </section>
+  <p>영상은 저장하지 않습니다. 한 사람만 화면에 들어오도록 해 주세요. 실제 FPS는 추론 속도에 따라 15보다 낮을 수 있습니다. {% block mode_note %}습관 감지는 실행하지 않습니다.{% endblock %}</p>
+  <p>탭을 닫아도 카메라는 계속 실행됩니다. 테스트 후 <strong>카메라 중지</strong>를 누르거나 서버 터미널에서 <code>Ctrl+C</code>로 종료하세요.</p>
+</main>
+<script>
+  const byId = id => document.getElementById(id);
+  const video = byId('video');
+  const labels = {stopped: '중지됨', starting: '모델·카메라 준비 중…', running: '실행 중', stopping: '자원 정리 중…', error: '오류'};
+  const jointLabels = {visible: '표시 중', out_of_frame: '화면 밖', low_confidence: '신뢰도 낮음', missing: '미검출'};
+  const legTables = document.querySelectorAll('[data-leg-side]');
+  let busy = false;
+  let controlVersion = 0;
+  let currentStatus = null;
+  let streaming = false;
+
+  function clearVideo() {
+    streaming = false;
+    video.hidden = true;
+    video.removeAttribute('src');
+    byId('placeholder').hidden = false;
+  }
+
+  function renderLegs(legs) {
+    for (const table of legTables) {
+      const side = table.dataset.legSide;
+      const leg = legs?.[side];
+      const rows = table.tBodies[0].rows;
+      const count = leg?.usable_points;
+      const label = count === rows.length ? '인식' : count ? '부분 인식' : '미인식';
+      byId(`leg-${side}`).textContent = leg ? `${label} · ${count}/${rows.length}점` : '—';
+      for (const row of rows) {
+        const joint = leg?.joints[row.dataset.joint];
+        row.cells[1].textContent = joint ? jointLabels[joint.state] : '—';
+        row.cells[2].textContent = joint?.visibility?.toFixed(3) ?? '—';
+        row.cells[3].textContent = joint?.presence?.toFixed(3) ?? '—';
+      }
+    }
+  }
+
+  function render(status) {
+    currentStatus = status;
+    byId('state').textContent = labels[status.state] || status.state;
+    byId('error').textContent = status.error || '';
+    byId('start').disabled = busy || ['starting', 'running', 'stopping'].includes(status.state);
+    byId('stop').disabled = busy || !['starting', 'running'].includes(status.state);
+    byId('fps').textContent = `${Number(status.fps).toFixed(1)} / ${status.target_fps}`;
+    byId('pose').textContent = `표시 ${status.pose_points}/33점 · 반환 ${status.pose_detected_points}/33점`;
+    renderLegs(status.legs);
+    byId('hands').textContent = status.hands ? `인식 · ${status.hands}/2개 · ${status.hand_points}점` : '미인식';
+    byId('face').textContent = status.face_points ? `인식 · ${status.face_points}점` : '미인식';
+    byId('size').textContent = status.capture_size
+      ? `${status.capture_size.join('×')} / ${status.output_size.join('×')}` : '—';
+    byId('frames').textContent = status.frames_processed;
+    if (status.state === 'running') {
+      if (!streaming) {
+        streaming = true;
+        video.src = `/video_feed?t=${Date.now()}`;
+      }
+    } else {
+      clearVideo();
+      byId('placeholder').textContent = status.state === 'starting' ? '모델과 카메라를 준비하고 있습니다…'
+        : status.state === 'stopping' ? '카메라와 모델을 해제하고 있습니다…'
+        : status.state === 'error' ? '오류 내용을 확인한 후 다시 시작해 주세요.'
+        : '카메라 시작 버튼을 눌러 주세요.';
+    }
+    document.dispatchEvent(new CustomEvent('camera-status', {detail: status}));
+  }
+
+  video.addEventListener('load', () => {
+    video.hidden = false;
+    byId('placeholder').hidden = true;
+  });
+  video.addEventListener('error', () => {
+    clearVideo();
+    byId('placeholder').textContent = '영상에 다시 연결하고 있습니다…';
+  });
+
+  async function refresh() {
+    if (busy) return;
+    const version = controlVersion;
+    try {
+      const response = await fetch('/api/camera/status', {cache: 'no-store', signal: AbortSignal.timeout(5000)});
+      if (!response.ok) throw new Error(`상태 조회 실패 (${response.status})`);
+      const status = await response.json();
+      if (version === controlVersion) render(status);
+    } catch (error) {
+      if (version !== controlVersion) return;
+      clearVideo();
+      renderLegs(null);
+      document.dispatchEvent(new CustomEvent('camera-status', {detail: null}));
+      byId('state').textContent = '서버 연결을 확인하세요';
+      byId('error').textContent = `상태 확인 실패: ${error.message}`;
+      byId('start').disabled = true;
+      byId('stop').disabled = true;
+    }
+  }
+
+  async function control(path, payload) {
+    if (busy) return false;
+    busy = true;
+    controlVersion++;
+    if (path === '/api/camera/start') clearVideo();
+    if (currentStatus) render(currentStatus);
+    try {
+      const options = {method: 'POST', headers: {'X-Camera-Test': '1'}, signal: AbortSignal.timeout(10000)};
+      if (payload !== undefined) {
+        options.headers['Content-Type'] = 'application/json';
+        options.body = JSON.stringify(payload);
+      }
+      const response = await fetch(path, options);
+      const status = await response.json();
+      if (!response.ok) throw new Error(status.error || `요청 실패 (${response.status})`);
+      render(status);
+      return true;
+    } catch (error) {
+      byId('error').textContent = `조작 실패: ${error.message}`;
+      return false;
+    } finally {
+      busy = false;
+      if (currentStatus) {
+        byId('start').disabled = ['starting', 'running', 'stopping'].includes(currentStatus.state);
+        byId('stop').disabled = !['starting', 'running'].includes(currentStatus.state);
+      }
+    }
+  }
+
+  byId('start').addEventListener('click', () => control('/api/camera/start'));
+  byId('stop').addEventListener('click', () => control('/api/camera/stop'));
+  async function poll() {
+    await refresh();
+    setTimeout(poll, 1000);
+  }
+  poll();
+</script>
+{% block extra_script %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,44 @@
+{% from "dashboard/_parts.html" import icon %}
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>{% block title %}{% endblock %} · HabiSense</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+  <script type="module" src="{{ url_for('static', filename='dashboard.js') }}"></script>
+</head>
+<body data-view="{{ view }}" data-demo="{{ 'true' if demo else 'false' }}" data-static="{{ url_for('static', filename='characters/') }}">
+  <a href="#content" class="skip">본문으로 이동</a>
+  <div class="shell">
+    <aside class="side">
+      <a class="logo" href="{{ url_for('dashboard.home') }}">
+        <span class="mark">{{ icon('chart') }}</span>
+        <span><b>HabiSense</b><small>습관지킴이</small></span>
+      </a>
+      <nav class="menu" aria-label="주 메뉴">
+        {% for key, label, ico in menus %}
+        <a href="{{ url_for('dashboard.' ~ key) }}"{% if view == key %} aria-current="page"{% endif %}>{{ icon(ico) }}<span>{{ label }}</span></a>
+        {% endfor %}
+      </nav>
+      <div class="foot"><i aria-hidden="true"></i>{{ '데모 모드로 실행 중' if demo else '이 기기에서 실행 중' }}</div>
+    </aside>
+    <main id="content" tabindex="-1">
+      {% block header %}
+      <header class="top">
+        <div><h1>{{ self.title() }}</h1><p>{% block description %}{% endblock %}</p></div>
+        <div class="pills">
+          {% if demo %}<span class="pill demo">데모 모드</span>{% endif %}
+          <span class="pill">{{ icon('cal') }}<span id="seoul-date"></span></span>
+        </div>
+      </header>
+      {% endblock %}
+      {% if demo %}<p class="demo-note">데모 화면의 기록은 임시로 만든 가짜 기록이에요. 카메라와 실제 알림 없이 동작합니다.</p>{% endif %}
+      <div id="page-feedback" class="message" role="status" hidden></div>
+      <noscript><p class="message">이 화면을 보려면 JavaScript가 필요합니다.</p></noscript>
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</body>
+</html>
